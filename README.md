@@ -41,12 +41,14 @@ Needs Python 3.12 or newer.
 pip install -r requirements.txt
 git clone https://github.com/neural-interfaces26/2026-competition ../official
 git -C ../official checkout 7160f93
+curl -L -o ../nm000287.zip https://data.nemar.org/nm000287/v1.0.0.zip   # 1.1 GB
+unzip -q ../nm000287.zip -d ../nm000287
 
 export OFFICIAL_REPO=$PWD/../official
-export DATASET_DIR=/path/to/nm000287
-export OUTPUT_DIR=/path/to/outputs
+export DATASET_DIR=$PWD/../nm000287
+export OUTPUT_DIR=$PWD/../outputs
 
-python -m pytest
+python -m pytest   # without the dataset, the 10 tests that read it are skipped
 python experiments/constant.py
 for seed in 0 1 2; do python experiments/gru_small.py $seed; done   # under an hour each on a laptop CPU
 ```

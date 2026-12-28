@@ -1,4 +1,5 @@
 import ast
+import os
 import zlib
 from pathlib import Path
 
@@ -9,6 +10,9 @@ import torch
 from benchmark_utils.data import make_loader
 
 from harness import data, evaluate, metric, official, provenance, split, streaming
+
+needs_data = pytest.mark.skipif(not any(Path(os.environ.get("DATASET_DIR", ".")).glob("sub-*")),
+                                reason="needs the dataset, see Usage in the README")
 
 
 class Const:
@@ -74,6 +78,7 @@ def test_window_count_and_targets(onset, n, last):
         assert y[-1] == pytest.approx(last) and y.max() <= 600.0 and np.all(np.diff(y) <= 0)
 
 
+@needs_data
 def test_stream_windows_are_the_right_samples():
     for rec in some_recordings(6):
         sig = rec.signal()
@@ -92,12 +97,14 @@ def test_stream_windows_are_the_right_samples():
                 rec.stream_windows(bad)
 
 
+@needs_data
 def test_signals_are_the_files_in_microvolts():
     rec = data.recordings()[0]
     signal = data._read_raw(*rec.rec.split("_"))
     assert np.array_equal(signal, rec.signal()) and 1 < np.median(np.abs(signal)) < 1000
 
 
+@needs_data
 def test_an_incomplete_dataset_is_refused(monkeypatch, tmp_path):
     (tmp_path / "sub-001").symlink_to(data.dataset_dir() / "sub-001")
     monkeypatch.setenv("DATASET_DIR", str(tmp_path))
@@ -105,6 +112,7 @@ def test_an_incomplete_dataset_is_refused(monkeypatch, tmp_path):
         data._index.__wrapped__()
 
 
+@needs_data
 def test_signal_cache_must_match_the_dataset():
     sig, meta = data._signals()
     idx = data.load_index()
@@ -169,6 +177,7 @@ def test_a_model_cannot_see_the_stream_length():
     assert set(ours) == {4 * 640 * 4} and np.array_equal(ours, np.asarray(theirs, dtype=float).reshape(-1))
 
 
+@needs_data
 def test_predictions_and_scores_stay_with_their_recording():
     recs = some_recordings(6)
     names = [recs[i].rec for i in (4, 0, 5, 2, 1, 3)]
@@ -184,6 +193,7 @@ def test_predictions_and_scores_stay_with_their_recording():
 
 # folds and runs
 
+@needs_data
 def test_folds():
     folds, idx = split.make_folds(), data.load_index()
     assert zlib.crc32(repr(folds).encode()) == 1381706979
@@ -197,6 +207,7 @@ def test_folds():
     assert sorted(r for f in folds for r in f.unseen) == sorted(pool)
 
 
+@needs_data
 def test_run_cv_trains_and_scores_every_fold_on_its_own(out, clean_code):
     got = {}
 
@@ -220,11 +231,13 @@ def test_run_cv_trains_and_scores_every_fold_on_its_own(out, clean_code):
         assert s["scores"][str(start_s)]["score"] == pytest.approx(np.mean(means))
 
 
+@needs_data
 def test_a_partial_run_is_unverified(out, clean_code):
     s = evaluate.run_cv(lambda train, fold: Const(35.0), "test", {}, folds=[0])
     assert "scores" not in s and s["problems"] == ["only folds [0] ran"] and s["unverified"]["0"]["score"] > 0
 
 
+@needs_data
 def test_uncommitted_code_is_unverified(out, monkeypatch):
     states = iter([{"commit": "a" * 40, "problems": []}, {"commit": "a" * 40, "problems": ["not in the commit: x.py"]}])
     monkeypatch.setattr(provenance, "code_state", lambda: next(states))
@@ -232,6 +245,7 @@ def test_uncommitted_code_is_unverified(out, monkeypatch):
     assert "scores" not in s and s["problems"] == ["not in the commit: x.py"]
 
 
+@needs_data
 def test_a_commit_during_the_run_is_unverified(out, monkeypatch):
     states = iter([{"commit": "a" * 40, "problems": []}, {"commit": "b" * 40, "problems": []}])
     monkeypatch.setattr(provenance, "code_state", lambda: next(states))

@@ -2,6 +2,7 @@
 
 Usage: python tools/plant_bugs.py [jobs]"""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -74,6 +75,8 @@ def check(bug):
 
 
 if __name__ == "__main__":
+    if not any(Path(os.environ.get("DATASET_DIR", ".")).glob("sub-*")):
+        sys.exit("needs the dataset in DATASET_DIR")
     if check(HARMLESS) != "MISSED (exit code 0)":
         sys.exit("the tests fail without a bug")
     with ThreadPoolExecutor(int(sys.argv[1]) if len(sys.argv) > 1 else 4) as pool:
